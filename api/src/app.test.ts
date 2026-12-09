@@ -30,6 +30,7 @@ beforeAll(async () => {
 
 let token: string = '';
 let shelfID: string = '';
+let readingShelfID: string = '';
 
 describe('POST /api/register', () => {
   test('POST /api/register with valid credentials and new user should pass', async () => {
@@ -179,6 +180,8 @@ describe('GET /api/user/shelves-names', () => {
         expect(shelf.name).toBe(expectedShelvesNames[index]);
         expect(shelf.quantity).toBe(0);
         expect(shelf.is_system).toBe(true);
+
+        if (shelf.name === 'reading') readingShelfID = shelf.id;
       },
     );
   });
@@ -325,6 +328,44 @@ describe('PATCH /api/user/edit-shelf', () => {
 
     expect(response.statusCode).toBe(404);
     expect(response.body.error).toBe('Shelf not found.');
+  });
+});
+
+describe('DELETE /api/user/delete-shelf', () => {
+  test('DELETE /api/user/delete-shelf with valid shelf passes', async () => {
+    const response = await request(app)
+      .delete(`/api/user/delete-shelf/${shelfID}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Shelf deleted successfully');
+  });
+
+  test('DELETE /api/user/delete-shelf with system shelf fails', async () => {
+    const response = await request(app)
+      .delete(`/api/user/delete-shelf/${readingShelfID}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('Shelf not found.');
+  });
+
+  test('DELETE /api/user/delete-shelf with invalid shelf fails', async () => {
+    const response = await request(app)
+      .delete(`/api/user/delete-shelf/00000000-0000-0000-0000-000000000000`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('Shelf not found.');
+  });
+
+  test('DELETE /api/user/delete-shelf with valid shelf but without token returns error and code 401 ', async () => {
+    const response = await request(app).delete(
+      `/api/user/delete-shelf/${shelfID}`,
+    );
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
   });
 });
 
