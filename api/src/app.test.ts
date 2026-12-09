@@ -5,7 +5,12 @@ import { describe, expect, test, afterAll, beforeAll } from 'vitest';
 
 import { pool } from './db.js';
 
-import { MIN_PASSWORD_SIZE, MIN_USERNAME_SIZE } from '@shelflogr/shared';
+import {
+  MAX_SHELF_NAME_SIZE,
+  MIN_PASSWORD_SIZE,
+  MIN_SHELF_NAME_SIZE,
+  MIN_USERNAME_SIZE,
+} from '@shelflogr/shared';
 
 describe('GET /', () => {
   test('GET / route should pass', async () => {
@@ -22,6 +27,9 @@ const testUsername = 'John Doe';
 beforeAll(async () => {
   await pool.query('DELETE FROM "user" WHERE email = $1', [testEmail]);
 });
+
+let token: string = '';
+let shelfID: string = '';
 
 describe('POST /api/register', () => {
   test('POST /api/register with valid credentials and new user should pass', async () => {
@@ -95,6 +103,7 @@ describe('POST /api/login', () => {
     expect(validLogin.statusCode).toBe(200);
     expect(validLogin.body.message).toBe('Success');
     expect(validLogin.body).toHaveProperty('token');
+    token = validLogin.body.token;
   });
 
   test('POST /api/login with invalid email but existing user should fail', async () => {
@@ -142,6 +151,184 @@ describe('POST /api/login', () => {
   });
 });
 
+describe('GET /api/user/shelves-names', () => {
+  test('GET /api/user/shelves-names returns the system default shelves', async () => {
+    const response = await request(app)
+      .get('/api/user/shelves-names')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('shelves');
+    const shelves = response.body.shelves;
+    const expectedShelvesArraySize = 3;
+    expect(shelves.length).toBe(expectedShelvesArraySize);
+
+    const expectedShelvesNames = ['completed', 'reading', 'wish'];
+
+    shelves.forEach(
+      (
+        shelf: {
+          id: string;
+          name: string;
+          is_system: boolean;
+          quantity: number;
+        },
+        index: number,
+      ) => {
+        expect(shelf.id).toBeTruthy();
+        expect(shelf.name).toBe(expectedShelvesNames[index]);
+        expect(shelf.quantity).toBe(0);
+        expect(shelf.is_system).toBe(true);
+      },
+    );
+  });
+
+  test('GET /api/user/shelves-names without token returns error and code 401', async () => {
+    const response = await request(app).get('/api/user/shelves-names');
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+});
+
+describe('POST /api/user/create-shelf', () => {
+  test('POST /api/user/create-shelf with valid input and new shelf name passes', async () => {
+    const response = await request(app)
+      .post('/api/user/create-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MIN_SHELF_NAME_SIZE),
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('shelfID');
+    expect(response.body.message).toBe('Shelf created successfully');
+    shelfID = response.body.shelfID;
+  });
+
+  test('POST /api/user/create-shelf with valid input and new shelf name without token returns error and code 401', async () => {
+    const response = await request(app)
+      .post('/api/user/create-shelf')
+      .send({ name: 'p'.repeat(MIN_SHELF_NAME_SIZE) });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+
+  test('POST /api/user/create-shelf with short shelf name and new shelf name fails', async () => {
+    const response = await request(app)
+      .post('/api/user/create-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MIN_SHELF_NAME_SIZE - 1),
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid shelf name');
+  });
+
+  test('POST /api/user/create-shelf with big shelf name and new shelf name fails', async () => {
+    const response = await request(app)
+      .post('/api/user/create-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MAX_SHELF_NAME_SIZE + 1),
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid shelf name');
+  });
+
+  test('POST /api/user/create-shelf with valid input but existing shelf name fails', async () => {
+    const response = await request(app)
+      .post('/api/user/create-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'reading',
+      });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.error).toBe('A shelf with that name already exists');
+  });
+});
+
+describe('PATCH /api/user/edit-shelf', () => {
+  test('PATCH /api/user/edit-shelf with valid input and new name passes', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'a'.repeat(MIN_SHELF_NAME_SIZE),
+        shelfID,
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Shelf updated successfully');
+  });
+
+  test('PATCH /api/user/edit-shelf with valid input and new shelf name without token returns error and code 401', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .send({ name: 'p'.repeat(MIN_SHELF_NAME_SIZE), shelfID });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+
+  test('PATCH /api/user/edit-shelf with short shelf name but new name fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MIN_SHELF_NAME_SIZE - 1),
+        shelfID,
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid shelf name');
+  });
+
+  test('PATCH /api/user/edit-shelf with big shelf name but new name fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MAX_SHELF_NAME_SIZE + 1),
+        shelfID,
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid shelf name');
+  });
+
+  test('PATCH /api/user/edit-shelf with valid input but existing shelf name fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'reading',
+        shelfID,
+      });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.error).toBe('A shelf with that name already exists');
+  });
+
+  test('PATCH /api/user/edit-shelf with non existing shelf fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-shelf')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'p'.repeat(MIN_SHELF_NAME_SIZE),
+        shelfID: '00000000-0000-0000-0000-000000000000',
+      });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('Shelf not found.');
+  });
+});
+
 afterAll(async () => {
+  await pool.query('DELETE FROM "user" WHERE email = $1', [testEmail]);
   await pool.end();
 });
