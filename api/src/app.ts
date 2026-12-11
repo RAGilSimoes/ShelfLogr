@@ -263,7 +263,7 @@ app.delete(
     try {
       const { id } = req.token;
 
-      const deleteUserQuery = 'DELETE FROM "user" WHERE id=$1';
+      const deleteUserQuery = 'DELETE FROM "user" WHERE id=$1 RETURNING id';
 
       const { rows } = await pool.query(deleteUserQuery, [id]);
 

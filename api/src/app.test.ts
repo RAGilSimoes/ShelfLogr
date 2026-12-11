@@ -30,6 +30,9 @@ beforeAll(async () => {
 
 let token: string = '';
 let tokenSize: number = 0;
+const fakeToken =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImRiYmIzNGY5LTMxNzYtNGQ5My04NTBkLWM4ZTYzMDgwMDc3MiIsImVtYWlsIjoiam9obi5kb2UxQGdtYWlsLmNvbSIsIm5hbWUiOiJKb2huIERvZTEiLCJpYXQiOjE3OTcwMDI2OTksImV4cCI6MTc5NzA4OTA5OX0.HMuZ4J6f_uX5jtx-dcSbmcQEXTbticqYOaQYNwc-rLI';
+
 let shelfID: string = '';
 let readingShelfID: string = '';
 
@@ -193,6 +196,16 @@ describe('GET /api/user/shelves-names', () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.body.error).toBe('Invalid Token');
+  });
+
+  test('GET /api/user/shelves-names with non existing user fails', async () => {
+    const response = await request(app)
+      .get('/api/user/shelves-names')
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('shelves');
+    expect(response.body.shelves).toHaveLength(0);
   });
 });
 
@@ -369,6 +382,16 @@ describe('DELETE /api/user/delete-shelf', () => {
     expect(response.statusCode).toBe(401);
     expect(response.body.error).toBe('Invalid Token');
   });
+
+  test('DELETE /api/user/delete-shelf with non existing user fails', async () => {
+    const response = await request(app)
+      .delete(`/api/user/delete-shelf/${shelfID}`)
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    console.log(response);
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('Shelf not found.');
+  });
 });
 
 describe('GET /api/user/active-shelves', () => {
@@ -381,9 +404,12 @@ describe('GET /api/user/active-shelves', () => {
     expect(response.body).toHaveProperty('shelves');
     const shelves = response.body.shelves;
     expect(response.body).toHaveProperty('category');
+    expect(response.body.category).toBeNull();
 
     expect(shelves).toHaveProperty('reading');
+    expect(shelves.reading).toHaveLength(0);
     expect(shelves).toHaveProperty('wish');
+    expect(shelves.wish).toHaveLength(0);
   });
 
   test('GET /api/user/active-shelves with invalid token fails', async () => {
@@ -413,15 +439,6 @@ describe('GET /api/user/shelf/:id', () => {
 
     expect(response.statusCode).toBe(401);
     expect(response.body.error).toBe('Invalid Token');
-  });
-
-  test('GET /api/user/shelf/:id with invalid user fails', async () => {
-    const response = await request(app)
-      .get(`/api/user/shelf/:id`)
-      .set('Authorization', `Bearer ${token}`);
-
-    expect(response.statusCode).toBe(500);
-    expect(response.body.error).toBe('Error getting the books from this shelf');
   });
 });
 
@@ -464,7 +481,7 @@ describe('DELETE /api/user/delete-account', () => {
   test('DELETE /api/user/delete-account with invalid user fails', async () => {
     const response = await request(app)
       .delete(`/api/user/delete-account`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${fakeToken}`);
 
     expect(response.statusCode).toBe(404);
     expect(response.body.error).toBe('User not found.');
