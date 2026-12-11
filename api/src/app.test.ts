@@ -29,6 +29,7 @@ beforeAll(async () => {
 });
 
 let token: string = '';
+let tokenSize: number = 0;
 let shelfID: string = '';
 let readingShelfID: string = '';
 
@@ -105,6 +106,7 @@ describe('POST /api/login', () => {
     expect(validLogin.body.message).toBe('Success');
     expect(validLogin.body).toHaveProperty('token');
     token = validLogin.body.token;
+    tokenSize = token.length;
   });
 
   test('POST /api/login with invalid email but existing user should fail', async () => {
@@ -368,6 +370,108 @@ describe('DELETE /api/user/delete-shelf', () => {
     expect(response.body.error).toBe('Invalid Token');
   });
 });
+
+describe('GET /api/user/active-shelves', () => {
+  test('GET /api/user/active-shelves with valid user passes', async () => {
+    const response = await request(app)
+      .get('/api/user/active-shelves')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('shelves');
+    const shelves = response.body.shelves;
+    expect(response.body).toHaveProperty('category');
+
+    expect(shelves).toHaveProperty('reading');
+    expect(shelves).toHaveProperty('wish');
+  });
+
+  test('GET /api/user/active-shelves with invalid token fails', async () => {
+    const response = await request(app)
+      .get('/api/user/active-shelves')
+      .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+});
+
+describe('GET /api/user/shelf/:id', () => {
+  test('GET /api/user/shelf/:id with valid user passes', async () => {
+    const response = await request(app)
+      .get(`/api/user/shelf/${shelfID}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('books');
+  });
+
+  test('GET /api/user/shelf/:id with invalid token fails', async () => {
+    const response = await request(app)
+      .get(`/api/user/shelf/${shelfID}`)
+      .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+
+  test('GET /api/user/shelf/:id with invalid user fails', async () => {
+    const response = await request(app)
+      .get(`/api/user/shelf/:id`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body.error).toBe('Error getting the books from this shelf');
+  });
+});
+
+describe('GET /api/user/profile', () => {
+  test('GET /api/user/profile with valid user passes', async () => {
+    const response = await request(app)
+      .get(`/api/user/profile`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('info');
+    const info = response.body.info;
+    expect(info).toHaveProperty('name');
+    expect(info).toHaveProperty('email');
+    expect(info).toHaveProperty('updated_at');
+    expect(info).toHaveProperty('created_at');
+    expect(info).toHaveProperty('number_reviews');
+  });
+});
+
+describe('DELETE /api/user/delete-account', () => {
+  test('DELETE /api/user/delete-account with valid user passes', async () => {
+    const response = await request(app)
+      .delete('/api/user/delete-account')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Account deleted successfully.');
+  });
+
+  test('DELETE /api/user/delete-account with invalid token fails', async () => {
+    const response = await request(app)
+      .delete('/api/user/delete-account')
+      .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token');
+  });
+
+  test('DELETE /api/user/delete-account with invalid user fails', async () => {
+    const response = await request(app)
+      .delete(`/api/user/delete-account`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
+});
+
+// edit-profile, edit-password, add-book
 
 afterAll(async () => {
   await pool.query('DELETE FROM "user" WHERE email = $1', [testEmail]);

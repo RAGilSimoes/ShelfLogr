@@ -267,10 +267,12 @@ app.delete(
 
       const { rows } = await pool.query(deleteUserQuery, [id]);
 
-      if (rows) {
+      if (rows && rows.length > 0) {
         return res
           .status(200)
           .json({ message: 'Account deleted successfully.' });
+      } else {
+        return res.status(404).json({ error: 'User not found.' });
       }
     } catch (error) {
       console.log(error);
