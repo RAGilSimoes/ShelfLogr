@@ -276,7 +276,7 @@ app.delete(
       }
     } catch (error) {
       console.log(error);
-      return res.status(500).json({ error: 'Error deleting account. ' });
+      return res.status(500).json({ error: 'Error deleting account.' });
     }
   },
 );
