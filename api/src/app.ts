@@ -73,8 +73,8 @@ app.get(
 
       return res.status(200).json({ message: 'Success', token: newToken });
     } catch (error) {
-      console.error('Erro ao fazer refresh do token:', error);
-      return res.status(500).json({ error: 'Internal Server Error' });
+      console.error('Error refreshing token: ', error);
+      return res.status(500).json({ error: 'Internal Server Error.' });
     }
   },
 );
@@ -116,10 +116,10 @@ app.post('/api/login', async (req: Request, res: Response) => {
 
       return res.status(200).json({ message: 'Success', token });
     } else {
-      return res.status(400).json({ error: 'Invalid credentials' });
+      return res.status(400).json({ error: 'Invalid credentials.' });
     }
   } catch (error) {
-    return res.status(500).json({ error: 'Internal error processing login' });
+    return res.status(500).json({ error: 'Internal error processing login.' });
   }
 });
 
@@ -164,23 +164,23 @@ app.post('/api/register', async (req: Request, res: Response) => {
         if (errorCode === '23505') {
           return res
             .status(409)
-            .json({ error: 'Username or email already in use' });
+            .json({ error: 'Username or email already in use.' });
         } else {
           return res
             .status(500)
-            .json({ error: 'Internal error processing registration' });
+            .json({ error: 'Internal error processing registration.' });
         }
       } finally {
         client.release();
       }
     } else {
-      return res.status(400).json({ error: 'Invalid credentials' });
+      return res.status(400).json({ error: 'Invalid credentials.' });
     }
   } catch (error) {
     console.error(error);
     return res
       .status(500)
-      .json({ error: 'Internal error processing registration' });
+      .json({ error: 'Internal error processing registration.' });
   }
 });
 
@@ -242,16 +242,18 @@ app.post(
             throw new Error('Failed to send Discord webhook');
           }
 
-          return res.status(200).json({ message: 'Message sent successfully' });
+          return res
+            .status(200)
+            .json({ message: 'Message sent successfully.' });
         } else {
-          return res.status(400).json({ error: 'Invalid input' });
+          return res.status(400).json({ error: 'Invalid input.' });
         }
       } else {
-        return res.status(400).json({ error: 'Invalid credentials' });
+        return res.status(400).json({ error: 'Invalid credentials.' });
       }
     } catch (error) {
       console.log(error);
-      return res.status(500).json({ error: 'Error sending message. ' });
+      return res.status(500).json({ error: 'Error sending message.' });
     }
   },
 );
@@ -295,7 +297,11 @@ app.get(
         id,
       ]);
 
-      return res.status(200).json({ shelves });
+      if (shelves && shelves.length >= 3) {
+        return res.status(200).json({ shelves });
+      } else {
+        return res.status(404).json({ error: 'User not found.' });
+      }
     } catch (error) {
       console.log(error);
       return res.status(500).json({ error: "Couldn't get user's shelves." });
@@ -380,7 +386,7 @@ app.get(
 
       res.status(200).json({ shelves, category });
     } catch (error) {
-      console.error('Database query failed:', error);
+      console.error('Database query failed: ', error);
       res
         .status(500)
         .json({ error: 'Error getting active book recommendations.' });
@@ -419,7 +425,7 @@ app.get(
       console.log(error);
       return res
         .status(500)
-        .json({ error: 'Error getting the books from this shelf' });
+        .json({ error: 'Error getting the books from this shelf.' });
     }
   },
 );
@@ -442,7 +448,7 @@ app.get(
         return res.status(404).json({ error: 'User not found.' });
       }
     } catch (error) {
-      console.error('Database query failed:', error);
+      console.error('Database query failed: ', error);
       return res
         .status(500)
         .json({ error: 'Error getting profile information.' });
@@ -472,7 +478,7 @@ app.patch(
         const newToken = generateToken(id, email, username);
         return res
           .status(200)
-          .json({ token: newToken, message: 'Profile updated successfully' });
+          .json({ token: newToken, message: 'Profile updated successfully.' });
       } else {
         return res.status(404).json({ error: 'User not found.' });
       }
@@ -485,11 +491,11 @@ app.patch(
         const local = detail.includes('name');
 
         const message = local
-          ? 'Username already in use'
-          : 'Email already in use';
+          ? 'Username already in use.'
+          : 'Email already in use.';
         return res.status(409).json({ error: message });
       } else {
-        return res.status(500).json({ error: 'Error editing profile' });
+        return res.status(500).json({ error: 'Error editing profile.' });
       }
     }
   },
@@ -519,12 +525,12 @@ app.patch(
         if (rows.length > 0) {
           return res
             .status(200)
-            .json({ message: 'Shelf updated successfully' });
+            .json({ message: 'Shelf updated successfully.' });
         } else {
           return res.status(404).json({ error: 'Shelf not found.' });
         }
       } else {
-        return res.status(400).json({ error: 'Invalid shelf name' });
+        return res.status(400).json({ error: 'Invalid shelf name.' });
       }
     } catch (error: any) {
       const errorCode = error.code;
@@ -533,9 +539,9 @@ app.patch(
       if (errorCode === '23505') {
         return res
           .status(409)
-          .json({ error: 'A shelf with that name already exists' });
+          .json({ error: 'A shelf with that name already exists.' });
       } else {
-        return res.status(500).json({ error: 'Error updating shelf' });
+        return res.status(500).json({ error: 'Error updating shelf.' });
       }
     }
   },
@@ -561,11 +567,11 @@ app.post(
         if (rows.length > 0) {
           return res.status(200).json({
             shelfID: rows[0].id,
-            message: 'Shelf created successfully',
+            message: 'Shelf created successfully.',
           });
         }
       } else {
-        return res.status(400).json({ error: 'Invalid shelf name' });
+        return res.status(400).json({ error: 'Invalid shelf name.' });
       }
     } catch (error: any) {
       const errorCode = error.code;
@@ -574,9 +580,9 @@ app.post(
       if (errorCode === '23505') {
         return res
           .status(409)
-          .json({ error: 'A shelf with that name already exists' });
+          .json({ error: 'A shelf with that name already exists.' });
       } else {
-        return res.status(500).json({ error: 'Error creating shelf' });
+        return res.status(500).json({ error: 'Error creating shelf.' });
       }
     }
   },
@@ -597,7 +603,7 @@ app.delete(
       const { rows } = await pool.query(deleteShelfQuery, [shelfID, id]);
 
       if (rows.length > 0) {
-        return res.status(200).json({ message: 'Shelf deleted successfully' });
+        return res.status(200).json({ message: 'Shelf deleted successfully.' });
       } else {
         return res.status(404).json({ error: 'Shelf not found.' });
       }
@@ -652,22 +658,22 @@ app.patch(
             if (insertPasswordResult.length > 0) {
               return res
                 .status(200)
-                .json({ message: 'Password updated successfully' });
+                .json({ message: 'Password updated successfully.' });
             }
           } else {
             return res
               .status(400)
-              .json({ error: `Incorrect current password` });
+              .json({ error: 'Incorrect current password' });
           }
         } else {
-          return res.status(404).json({ error: 'User not found' });
+          return res.status(404).json({ error: 'User not found.' });
         }
       } else {
         return res.status(400).json({ error: 'Invalid inputs.' });
       }
     } catch (error) {
       console.log(error);
-      return res.status(500).json({ error: 'Error updating password' });
+      return res.status(500).json({ error: 'Error updating password.' });
     }
   },
 );
@@ -713,7 +719,7 @@ app.get(
       }
     } catch (error) {
       console.log(error);
-      return res.status(500).json({ error: 'Error getting your reviews' });
+      return res.status(500).json({ error: 'Error getting your reviews.' });
     }
   },
 );
@@ -757,7 +763,7 @@ app.get(
       }
     } catch (error) {
       console.log(error);
-      return res.status(500).json({ error: 'Error getting suggested books' });
+      return res.status(500).json({ error: 'Error getting suggested books.' });
     }
   },
 );
@@ -767,7 +773,7 @@ app.post(
   verifyAuthorization(false),
   async (req: Request, res: Response) => {
     if (!req.body || !req.body.book) {
-      return res.status(400).json({ error: 'Invalid request data' });
+      return res.status(400).json({ error: 'Invalid request data.' });
     }
 
     let bookID: string | undefined = undefined;
@@ -880,7 +886,7 @@ app.post(
           await client.query('ROLLBACK');
           return res
             .status(400)
-            .json({ error: 'Review exceeds maximum allowed size' });
+            .json({ error: 'Review exceeds maximum allowed size.' });
         }
       } else {
         const deleteUserReview =
@@ -891,7 +897,7 @@ app.post(
 
       await client.query('COMMIT');
       return res.status(200).json({
-        message: 'Book added successfully',
+        message: 'Book added successfully.',
         requiredShelf,
         optionalShelves,
       });
@@ -921,7 +927,7 @@ app.get(
         return res.status(200).json({ result });
       }
     } catch (error) {
-      console.error('Database query failed:', error);
+      console.error('Database query failed: ', error);
       return res.status(500).json({ error: 'Error getting book information.' });
     }
   },
@@ -1062,7 +1068,7 @@ app.get(
         hasMore,
       });
     } catch (error) {
-      console.error('Database query failed:', error);
+      console.error('Database query failed: ', error);
       return res
         .status(500)
         .json({ error: 'Error getting books from the query.' });
@@ -1105,7 +1111,7 @@ app.get(
 
       return res.status(200).json(trending);
     } catch (error) {
-      console.error('Database query failed:', error);
+      console.error('Database query failed: ', error);
       return res
         .status(500)
         .json({ error: 'Error getting book recommendations.' });
@@ -1137,7 +1143,7 @@ app.post('/api/forgot-password', async (req: Request, res: Response) => {
 
         if (userBlockedResults && userBlockedResults.length > 0) {
           return res.status(423).json({
-            error: 'Too many tries. Try again in a few moments',
+            error: 'Too many tries. Try again in a few moments.',
           });
         }
 
@@ -1182,12 +1188,12 @@ app.post('/api/forgot-password', async (req: Request, res: Response) => {
                 if (result) {
                   await client.query('COMMIT');
                   return res.status(200).json({
-                    message: 'The code was sent to your email',
+                    message: 'The code was sent to your email.',
                   });
                 } else {
                   await client.query('ROLLBACK');
                   return res.status(503).json({
-                    error: 'Error sending email',
+                    error: 'Error sending email.',
                   });
                 }
               }
@@ -1208,7 +1214,7 @@ app.post('/api/forgot-password', async (req: Request, res: Response) => {
           .json({ message: 'If the account exists, we sent an email.' });
       }
     } else {
-      return res.status(400).json({ error: 'Invalid credentials' });
+      return res.status(400).json({ error: 'Invalid credentials.' });
     }
   } catch (error) {
     console.log(error);
@@ -1244,7 +1250,7 @@ app.post('/api/reset-password', async (req: Request, res: Response) => {
 
         if (userBlockedResults && userBlockedResults.length > 0) {
           return res.status(423).json({
-            error: 'Too many tries. Try again in a few moments',
+            error: 'Too many tries. Try again in a few moments.',
           });
         }
 
@@ -1264,7 +1270,7 @@ app.post('/api/reset-password', async (req: Request, res: Response) => {
             await pool.query(updateCodeQuery, [userID]);
             return res
               .status(429)
-              .json({ error: 'Too many tries. Try again in a few moments' });
+              .json({ error: 'Too many tries. Try again in a few moments.' });
           } else {
             const validCode = await bcrypt.compare(code, codeHash);
 
@@ -1298,7 +1304,7 @@ app.post('/api/reset-password', async (req: Request, res: Response) => {
                   const token = generateToken(userID, email, username);
                   return res
                     .status(200)
-                    .json({ message: 'Password reset successfully', token });
+                    .json({ message: 'Password reset successfully.', token });
                 }
               } catch (error) {
                 console.log(error);
@@ -1328,7 +1334,7 @@ app.post('/api/reset-password', async (req: Request, res: Response) => {
         return res.status(404).json({ error: 'Invalid identification.' });
       }
     } else {
-      return res.status(400).json({ error: 'Invalid input' });
+      return res.status(400).json({ error: 'Invalid input.' });
     }
   } catch (error) {
     console.log(error);

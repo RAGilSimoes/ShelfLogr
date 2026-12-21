@@ -31,7 +31,11 @@ beforeAll(async () => {
 
 let token: string = '';
 let tokenSize: number = 0;
-const fakeToken = generateToken(0, 'john.doe1@gmail.com', 'John Doe1');
+const fakeToken = generateToken(
+  '00000000-0000-0000-0000-000000000000',
+  'john.doe1@gmail.com',
+  'John Doe1',
+);
 let shelfID: string = '';
 let readingShelfID: string = '';
 
@@ -56,7 +60,7 @@ describe('POST /api/register', () => {
     });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid credentials');
+    expect(response.body.error).toBe('Invalid credentials.');
   });
 
   test('POST /api/register with invalid password but new user should fail', async () => {
@@ -69,7 +73,7 @@ describe('POST /api/register', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid credentials');
+    expect(response.body.error).toBe('Invalid credentials.');
   });
 
   test('POST /api/register with invalid username but new user should fail', async () => {
@@ -82,7 +86,7 @@ describe('POST /api/register', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid credentials');
+    expect(response.body.error).toBe('Invalid credentials.');
   });
 
   test('POST /api/register with valid credentials but existing user should fail', async () => {
@@ -93,7 +97,9 @@ describe('POST /api/register', () => {
     });
 
     expect(invalidRegister.statusCode).toBe(409);
-    expect(invalidRegister.body.error).toBe('Username or email already in use');
+    expect(invalidRegister.body.error).toBe(
+      'Username or email already in use.',
+    );
   });
 });
 
@@ -118,7 +124,7 @@ describe('POST /api/login', () => {
     });
 
     expect(invalidLogin.statusCode).toBe(400);
-    expect(invalidLogin.body.error).toBe('Invalid credentials');
+    expect(invalidLogin.body.error).toBe('Invalid credentials.');
   });
 
   test('POST /api/login with invalid password but existing user should fail', async () => {
@@ -130,7 +136,7 @@ describe('POST /api/login', () => {
       });
 
     expect(invalidLogin.statusCode).toBe(400);
-    expect(invalidLogin.body.error).toBe('Invalid credentials');
+    expect(invalidLogin.body.error).toBe('Invalid credentials.');
   });
 
   test('POST /api/login with wrong password but do not match existing user should fail', async () => {
@@ -194,7 +200,7 @@ describe('GET /api/user/shelves-names', () => {
     const response = await request(app).get('/api/user/shelves-names');
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
   });
 
   test('GET /api/user/shelves-names with non existing user fails', async () => {
@@ -202,8 +208,8 @@ describe('GET /api/user/shelves-names', () => {
       .get('/api/user/shelves-names')
       .set('Authorization', `Bearer ${fakeToken}`);
 
-    expect(response.statusCode).toBe(500);
-    expect(response.body.error).toBe(`Couldn't get user's shelves.`);
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 });
 
@@ -218,8 +224,20 @@ describe('POST /api/user/create-shelf', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toHaveProperty('shelfID');
-    expect(response.body.message).toBe('Shelf created successfully');
+    expect(response.body.message).toBe('Shelf created successfully.');
     shelfID = response.body.shelfID;
+  });
+
+  test('POST /api/user/create-shelf with invalid user fails', async () => {
+    const response = await request(app)
+      .post(`/api/user/create-shelf`)
+      .set('Authorization', `Bearer ${fakeToken}`)
+      .send({
+        name: 'p'.repeat(MIN_SHELF_NAME_SIZE),
+      });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 
   test('POST /api/user/create-shelf with valid input and new shelf name without token returns error and code 401', async () => {
@@ -228,7 +246,7 @@ describe('POST /api/user/create-shelf', () => {
       .send({ name: 'p'.repeat(MIN_SHELF_NAME_SIZE) });
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
   });
 
   test('POST /api/user/create-shelf with short shelf name and new shelf name fails', async () => {
@@ -240,7 +258,7 @@ describe('POST /api/user/create-shelf', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid shelf name');
+    expect(response.body.error).toBe('Invalid shelf name.');
   });
 
   test('POST /api/user/create-shelf with big shelf name and new shelf name fails', async () => {
@@ -252,7 +270,7 @@ describe('POST /api/user/create-shelf', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid shelf name');
+    expect(response.body.error).toBe('Invalid shelf name.');
   });
 
   test('POST /api/user/create-shelf with valid input but existing shelf name fails', async () => {
@@ -264,7 +282,7 @@ describe('POST /api/user/create-shelf', () => {
       });
 
     expect(response.statusCode).toBe(409);
-    expect(response.body.error).toBe('A shelf with that name already exists');
+    expect(response.body.error).toBe('A shelf with that name already exists.');
   });
 });
 
@@ -279,7 +297,17 @@ describe('PATCH /api/user/edit-shelf', () => {
       });
 
     expect(response.statusCode).toBe(200);
-    expect(response.body.message).toBe('Shelf updated successfully');
+    expect(response.body.message).toBe('Shelf updated successfully.');
+  });
+
+  test('PATCH /api/user/edit-shelf with invalid user fails', async () => {
+    const response = await request(app)
+      .patch(`/api/user/edit-shelf`)
+      .set('Authorization', `Bearer ${fakeToken}`)
+      .send({ name: 'a'.repeat(MIN_SHELF_NAME_SIZE), shelfID });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 
   test('PATCH /api/user/edit-shelf with valid input and new shelf name without token returns error and code 401', async () => {
@@ -288,7 +316,7 @@ describe('PATCH /api/user/edit-shelf', () => {
       .send({ name: 'p'.repeat(MIN_SHELF_NAME_SIZE), shelfID });
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
   });
 
   test('PATCH /api/user/edit-shelf with short shelf name but new name fails', async () => {
@@ -301,7 +329,7 @@ describe('PATCH /api/user/edit-shelf', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid shelf name');
+    expect(response.body.error).toBe('Invalid shelf name.');
   });
 
   test('PATCH /api/user/edit-shelf with big shelf name but new name fails', async () => {
@@ -314,7 +342,7 @@ describe('PATCH /api/user/edit-shelf', () => {
       });
 
     expect(response.statusCode).toBe(400);
-    expect(response.body.error).toBe('Invalid shelf name');
+    expect(response.body.error).toBe('Invalid shelf name.');
   });
 
   test('PATCH /api/user/edit-shelf with valid input but existing shelf name fails', async () => {
@@ -327,7 +355,7 @@ describe('PATCH /api/user/edit-shelf', () => {
       });
 
     expect(response.statusCode).toBe(409);
-    expect(response.body.error).toBe('A shelf with that name already exists');
+    expect(response.body.error).toBe('A shelf with that name already exists.');
   });
 
   test('PATCH /api/user/edit-shelf with non existing shelf fails', async () => {
@@ -368,7 +396,16 @@ describe('GET /api/user/active-shelves', () => {
       .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
+  });
+
+  test('GET /api/user/active-shelves with invalid user fails', async () => {
+    const response = await request(app)
+      .get(`/api/user/active-shelves`)
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 });
 
@@ -388,7 +425,27 @@ describe('GET /api/user/shelf/:id', () => {
       .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
+  });
+
+  test('GET /api/user/shelf/:id with invalid user fails', async () => {
+    const response = await request(app)
+      .get(`/api/user/shelf/${shelfID}`)
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
+
+  test('GET /api/user/shelf/:id with valid user but invalid shelf gives empty array', async () => {
+    const response = await request(app)
+      .get(`/api/user/shelf/00000000-0000-0000-0000-000000000000`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('books');
+    const books = response.body.books;
+    expect(books).toHaveLength(0);
   });
 });
 
@@ -407,6 +464,15 @@ describe('GET /api/user/profile', () => {
     expect(info).toHaveProperty('created_at');
     expect(info).toHaveProperty('number_reviews');
   });
+
+  test('GET /api/user/profile with invalid user fails', async () => {
+    const response = await request(app)
+      .get('/api/user/profile')
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
 });
 
 describe('DELETE /api/user/delete-shelf', () => {
@@ -416,7 +482,7 @@ describe('DELETE /api/user/delete-shelf', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.statusCode).toBe(200);
-    expect(response.body.message).toBe('Shelf deleted successfully');
+    expect(response.body.message).toBe('Shelf deleted successfully.');
   });
 
   test('DELETE /api/user/delete-shelf with system shelf fails', async () => {
@@ -443,7 +509,7 @@ describe('DELETE /api/user/delete-shelf', () => {
     );
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
   });
 
   test('DELETE /api/user/delete-shelf with non existing user fails', async () => {
@@ -451,8 +517,8 @@ describe('DELETE /api/user/delete-shelf', () => {
       .delete(`/api/user/delete-shelf/${shelfID}`)
       .set('Authorization', `Bearer ${fakeToken}`);
 
-    expect(response.statusCode).toBe(500);
-    expect(response.body.error).toBe('Error deleting shelf.');
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 });
 
@@ -472,7 +538,7 @@ describe('DELETE /api/user/delete-account', () => {
       .set('Authorization', `Bearer ${'p'.repeat(tokenSize)}`);
 
     expect(response.statusCode).toBe(401);
-    expect(response.body.error).toBe('Invalid Token');
+    expect(response.body.error).toBe('Invalid Token.');
   });
 
   test('DELETE /api/user/delete-account with invalid user fails', async () => {
@@ -480,8 +546,8 @@ describe('DELETE /api/user/delete-account', () => {
       .delete(`/api/user/delete-account`)
       .set('Authorization', `Bearer ${fakeToken}`);
 
-    expect(response.statusCode).toBe(500);
-    expect(response.body.error).toBe('Error deleting account.');
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
   });
 });
 
