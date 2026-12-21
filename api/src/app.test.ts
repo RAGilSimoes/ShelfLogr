@@ -25,8 +25,23 @@ const testEmail = 'john.doe@gmail.com';
 const testPassword = 'johndoe1';
 const testUsername = 'John Doe';
 
+const mockUserEmail = 'john.doe1@gmail.com';
+const mockUserUsername = 'JOHN DOE';
+const mockUserPassword = 'johndoe1';
+
+const targetEmail = 'john.doe2@gmail.com';
+const targetUsername = 'JOHN DOE 2';
+
 beforeAll(async () => {
-  await pool.query('DELETE FROM "user" WHERE email = $1', [testEmail]);
+  await pool.query('DELETE FROM "user" WHERE email = ANY($1)', [
+    [testEmail, mockUserEmail, targetEmail],
+  ]);
+
+  await request(app).post('/api/register').send({
+    email: mockUserEmail,
+    password: mockUserPassword,
+    username: mockUserUsername,
+  });
 });
 
 let token: string = '';
@@ -153,7 +168,7 @@ describe('POST /api/login', () => {
 
   test('POST /api/login with wrong non-existing email but do not match existing user should fail', async () => {
     const invalidLogin = await request(app).post('/api/login').send({
-      email: 'john.doe1@gmail.com',
+      email: 'john.doe2@gmail.com',
       password: testPassword,
     });
 
@@ -475,6 +490,49 @@ describe('GET /api/user/profile', () => {
   });
 });
 
+describe('PATCH /api/user/edit-profile', () => {
+  test('PATCH /api/user/edit-profile with valid input and new email and username passes', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-profile')
+      .send({ email: targetEmail, username: targetUsername })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toHaveProperty('token');
+    expect(response.body.message).toBe('Profile updated successfully.');
+  });
+
+  test('PATCH /api/user/edit-profile with valid input, existing email but new username fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-profile')
+      .send({ email: mockUserEmail, username: targetUsername })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.error).toBe('Email already in use.');
+  });
+
+  test('PATCH /api/user/edit-profile with valid input, new email but existing username fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-profile')
+      .send({ email: targetEmail, username: 'JOHN DOE' })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.error).toBe('Username already in use.');
+  });
+
+  test('PATCH /api/user/edit-profile with valid input but non existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-profile')
+      .send({ email: targetEmail, username: targetUsername })
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
+});
+
 describe('DELETE /api/user/delete-shelf', () => {
   test('DELETE /api/user/delete-shelf with valid shelf passes', async () => {
     const response = await request(app)
@@ -554,6 +612,8 @@ describe('DELETE /api/user/delete-account', () => {
 // edit-profile, edit-password, add-book
 
 afterAll(async () => {
-  await pool.query('DELETE FROM "user" WHERE email = $1', [testEmail]);
+  await pool.query('DELETE FROM "user" WHERE email = ANY($1)', [
+    [testEmail, mockUserEmail, targetEmail],
+  ]);
   await pool.end();
 });
