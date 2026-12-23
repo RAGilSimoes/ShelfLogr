@@ -905,7 +905,7 @@ app.post(
       console.log(error);
       await client.query('ROLLBACK');
       return res.status(500).json({
-        error: `Error Adding Book to Shelves.`,
+        error: `Error adding book to shelves.`,
       });
     } finally {
       client.release();

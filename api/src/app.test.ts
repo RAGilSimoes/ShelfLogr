@@ -7,11 +7,13 @@ import { generateToken } from './services/jwt.service.js';
 import { pool } from './db.js';
 
 import {
+  MAX_BOOK_REVIEW_SIZE,
   MAX_PASSWORD_SIZE,
   MAX_SHELF_NAME_SIZE,
   MIN_PASSWORD_SIZE,
   MIN_SHELF_NAME_SIZE,
   MIN_USERNAME_SIZE,
+  type bookInfo,
 } from '@shelflogr/shared';
 
 describe('GET /', () => {
@@ -33,10 +35,20 @@ const mockUserPassword = 'johndoe1';
 const targetEmail = 'john.doe2@gmail.com';
 const targetUsername = 'JOHN DOE 2';
 
+const mockBook: Partial<bookInfo> = {
+  isbn: '9780000000001',
+  title: 'Mock Book',
+  authors: ['John Doe'],
+  mainCategory: 'mock',
+  categories: ['Mock Book', 'Fiction'],
+};
+
 beforeAll(async () => {
   await pool.query('DELETE FROM "user" WHERE email = ANY($1)', [
     [testEmail, mockUserEmail, targetEmail],
   ]);
+
+  await pool.query('DELETE FROM "book" WHERE isbn = $1', [mockBook.isbn]);
 
   await request(app).post('/api/register').send({
     email: mockUserEmail,
@@ -621,6 +633,149 @@ describe('PATCH /api/user/edit-password', () => {
   });
 });
 
+describe('POST /api/user/add-book', () => {
+  test('POST /api/user/add-book with valid book, valid required shelf, no review, no optional shelf and valid user passes', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: readingShelfID,
+        reviewData: null,
+        optionalShelves: [],
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Book added successfully.');
+    expect(response.body).toHaveProperty('requiredShelf');
+    const requiredShelf = response.body.requiredShelf;
+    expect(requiredShelf).toBe(readingShelfID);
+    expect(response.body).toHaveProperty('optionalShelves');
+    const optionalShelves = response.body.optionalShelves;
+    expect(optionalShelves).toHaveLength(0);
+  });
+
+  test('POST /api/user/add-book with valid book, valid required shelf, valid review, valid optional shelf and valid user passes', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: readingShelfID,
+        reviewData: {
+          rating: 5,
+          display: 'private',
+          liked: true,
+          review: 'p'.repeat(MAX_BOOK_REVIEW_SIZE),
+        },
+        optionalShelves: [shelfID],
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Book added successfully.');
+    expect(response.body).toHaveProperty('requiredShelf');
+    const requiredShelf = response.body.requiredShelf;
+    expect(requiredShelf).toBe(readingShelfID);
+    expect(response.body).toHaveProperty('optionalShelves');
+    const optionalShelves = response.body.optionalShelves;
+    expect(optionalShelves).toHaveLength(1);
+  });
+
+  test('POST /api/user/add-book with valid book, valid required shelf, invalid review, valid optional shelf and valid user fails', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: readingShelfID,
+        reviewData: {
+          rating: 5,
+          display: 'private',
+          liked: true,
+          review: 'p'.repeat(MAX_BOOK_REVIEW_SIZE + 1),
+        },
+        optionalShelves: [shelfID],
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Review exceeds maximum allowed size.');
+  });
+
+  test('POST /api/user/add-book with no book, valid required shelf, valid review, valid optional shelf and valid user fails', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: null,
+        requiredShelf: readingShelfID,
+        reviewData: {
+          rating: 5,
+          display: 'private',
+          liked: true,
+          review: 'p'.repeat(MAX_BOOK_REVIEW_SIZE),
+        },
+        optionalShelves: [shelfID],
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid request data.');
+  });
+
+  test('POST /api/user/add-book with book, valid required shelf, valid review, valid optional shelf and no token fails', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: readingShelfID,
+        reviewData: {
+          rating: 5,
+          display: 'private',
+          liked: true,
+          review: 'p'.repeat(MAX_BOOK_REVIEW_SIZE),
+        },
+        optionalShelves: [shelfID],
+      });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body.error).toBe('Invalid Token.');
+  });
+
+  test('POST /api/user/add-book with book, invalid required shelf, valid review, valid optional shelf and valid user fails', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: '00000000-0000-0000-0000-000000000000',
+        reviewData: {
+          rating: 5,
+          display: 'private',
+          liked: true,
+          review: 'p'.repeat(MAX_BOOK_REVIEW_SIZE),
+        },
+        optionalShelves: [shelfID],
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body.error).toBe('Error adding book to shelves.');
+  });
+
+  test('POST /api/user/add-book with valid book, valid required shelf, no review, no optional shelf but non existing user fails', async () => {
+    const response = await request(app)
+      .post('/api/user/add-book')
+      .send({
+        book: mockBook,
+        requiredShelf: readingShelfID,
+        reviewData: null,
+        optionalShelves: [],
+      })
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
+});
+
 describe('DELETE /api/user/delete-shelf', () => {
   test('DELETE /api/user/delete-shelf with valid shelf passes', async () => {
     const response = await request(app)
@@ -697,11 +852,12 @@ describe('DELETE /api/user/delete-account', () => {
   });
 });
 
-// add-book
-
 afterAll(async () => {
   await pool.query('DELETE FROM "user" WHERE email = ANY($1)', [
     [testEmail, mockUserEmail, targetEmail],
   ]);
+
+  await pool.query('DELETE FROM "book" WHERE isbn = $1', [mockBook.isbn]);
+
   await pool.end();
 });
