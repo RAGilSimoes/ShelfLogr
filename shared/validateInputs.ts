@@ -25,7 +25,7 @@ function validatePassword(password: string): boolean {
   const trimmedLength = password.trim().length;
 
   return (
-    trimmedLength >= MIN_PASSWORD_SIZE && password.length <= MAX_PASSWORD_SIZE
+    trimmedLength >= MIN_PASSWORD_SIZE && trimmedLength <= MAX_PASSWORD_SIZE
   );
 }
 

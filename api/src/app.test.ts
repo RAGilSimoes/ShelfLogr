@@ -7,6 +7,7 @@ import { generateToken } from './services/jwt.service.js';
 import { pool } from './db.js';
 
 import {
+  MAX_PASSWORD_SIZE,
   MAX_SHELF_NAME_SIZE,
   MIN_PASSWORD_SIZE,
   MIN_SHELF_NAME_SIZE,
@@ -22,7 +23,7 @@ describe('GET /', () => {
 });
 
 const testEmail = 'john.doe@gmail.com';
-const testPassword = 'johndoe1';
+const testPassword = 'johndoee';
 const testUsername = 'John Doe';
 
 const mockUserEmail = 'john.doe1@gmail.com';
@@ -533,6 +534,93 @@ describe('PATCH /api/user/edit-profile', () => {
   });
 });
 
+describe('PATCH /api/user/edit-password', () => {
+  test('PATCH /api/user/edit-password with valid input and existing user passes', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({ oldPassword: testPassword, password: mockUserPassword })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.message).toBe('Password updated successfully.');
+  });
+
+  test('PATCH /api/user/edit-password with short old password but existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({
+        oldPassword: 'p'.repeat(MIN_PASSWORD_SIZE - 1),
+        password: mockUserPassword,
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid inputs.');
+  });
+
+  test('PATCH /api/user/edit-password with big old password but existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({
+        oldPassword: 'p'.repeat(MAX_PASSWORD_SIZE + 1),
+        password: mockUserPassword,
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid inputs.');
+  });
+
+  test('PATCH /api/user/edit-password with short new password but existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({
+        oldPassword: testPassword,
+        password: 'p'.repeat(MIN_PASSWORD_SIZE - 1),
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid inputs.');
+  });
+
+  test('PATCH /api/user/edit-password with big new password but existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({
+        oldPassword: testPassword,
+        password: 'p'.repeat(MAX_PASSWORD_SIZE + 1),
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Invalid inputs.');
+  });
+
+  test('PATCH /api/user/edit-password with valid inputs, wrong old password but existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({
+        oldPassword: 'p'.repeat(MIN_PASSWORD_SIZE + 1),
+        password: mockUserPassword,
+      })
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).toBe('Incorrect current password.');
+  });
+
+  test('PATCH /api/user/edit-password with valid input but no existing user fails', async () => {
+    const response = await request(app)
+      .patch('/api/user/edit-password')
+      .send({ oldPassword: testPassword, password: mockUserPassword })
+      .set('Authorization', `Bearer ${fakeToken}`);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.error).toBe('User not found.');
+  });
+});
+
 describe('DELETE /api/user/delete-shelf', () => {
   test('DELETE /api/user/delete-shelf with valid shelf passes', async () => {
     const response = await request(app)
@@ -609,7 +697,7 @@ describe('DELETE /api/user/delete-account', () => {
   });
 });
 
-// edit-profile, edit-password, add-book
+// add-book
 
 afterAll(async () => {
   await pool.query('DELETE FROM "user" WHERE email = ANY($1)', [
