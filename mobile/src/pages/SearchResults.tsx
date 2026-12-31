@@ -21,8 +21,6 @@ import ErrorDisplay from '../components/ErrorDisplay';
 
 import { useHistory, useLocation } from 'react-router';
 
-import { useEffect, useState } from 'react';
-
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { fetchSearchedBooks } from '../queryOptions/searchPageQueries';
 import { bookInfo } from '@shelflogr/shared';
@@ -36,30 +34,21 @@ const SearchResults: React.FC = () => {
     query: string;
   }>();
 
-  const [information, setInformation] = useState<{
-    type: string;
-    query: string;
-  }>({ type: location.state?.type, query: location.state?.query });
+  const type = location.state?.type;
+  const query = location.state?.query;
 
   const history = useHistory();
 
   const searchedBooksQuery = useInfiniteQuery({
-    queryKey: ['searchResults', userID, information.type, information.query],
-    queryFn: ({ pageParam }) =>
-      fetchSearchedBooks(information.type, information.query, pageParam),
+    queryKey: ['searchResults', userID, type, query],
+    queryFn: ({ pageParam }) => fetchSearchedBooks(type, query, pageParam),
     enabled:
-      location.state !== undefined &&
-      information.type !== undefined &&
-      information.query !== undefined,
+      location.state !== undefined && type !== undefined && query !== undefined,
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       return lastPage.hasMore ? lastPage.nextIndex : undefined;
     },
   });
-
-  useEffect(() => {
-    if (location.state) setInformation(location.state);
-  }, [location.state]);
 
   return (
     <IonPage>
@@ -68,7 +57,7 @@ const SearchResults: React.FC = () => {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/app/search"></IonBackButton>
           </IonButtons>
-          <IonTitle>{information.query}</IonTitle>
+          <IonTitle>{query}</IonTitle>
         </IonToolbar>
       </IonHeader>
       <IonContent fullscreen>

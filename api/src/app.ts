@@ -6,6 +6,8 @@ import bcrypt from 'bcrypt';
 import rateLimit from 'express-rate-limit';
 import crypto from 'node:crypto';
 
+import dns from 'node:dns';
+
 import { pool } from './db.js';
 
 import { generateToken } from './services/jwt.service.js';
@@ -18,7 +20,11 @@ import {
   fetchGoogleTrendingBooks,
   addBookToDB,
 } from './utils/bookInfo.js';
-import { formatGoogleBook } from './utils/book.mapper.js';
+import {
+  formatGoogleBook,
+  formatOpenLibraryBook,
+  formatOpenLibrarySearchBook,
+} from './utils/book.mapper.js';
 
 import {
   validateEmail,
@@ -34,6 +40,8 @@ import {
 import { sendEmail } from './services/mailer.service.js';
 
 dotenv.config({ path: process.env.NODE_ENV === 'test' ? '.env.test' : '.env' });
+
+dns.setDefaultResultOrder('ipv4first');
 
 // const authLimiter = rateLimit({
 //   windowMs: 1 * 60 * 1000,
@@ -943,9 +951,18 @@ app.get(
       const type: string = req.query.type as string;
       const index: string = (req.query.index as string) || '0';
 
-      const url: string = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(
-        text,
-      )}&maxResults=40&startIndex=${index}&key=${process.env.BOOKS_API_KEY}`;
+      const query = `subject:"${text}" AND isbn:*`;
+
+      const url: string =
+        type === 'Title' || type === 'Author' || type === 'All'
+          ? `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(
+              text,
+            )}&maxResults=40&startIndex=${index}&key=${
+              process.env.BOOKS_API_KEY
+            }`
+          : `https://openlibrary.org/search.json?q=${encodeURIComponent(
+              query,
+            )}&limit=10&offset=${index}&fields=key,title,author_name,cover_i,isbn,subject,publisher,editions`;
 
       const responseID = await fetch(url);
 
@@ -978,36 +995,106 @@ app.get(
           break;
         }
 
+        case 'Category': {
+          filteredItems = data.docs;
+          break;
+        }
+
         default: {
           filteredItems = items;
           break;
         }
       }
 
-      let validBooks: Array<any> = [];
+      let validBooks: Array<{ info: any; isbn: string }> = [];
 
       for (const item of filteredItems) {
-        const volumeInfo = item.volumeInfo;
-        let isbn = null;
+        switch (type) {
+          case 'Author':
+          case 'Title':
+          case 'All': {
+            const volumeInfo = item.volumeInfo;
+            let isbn = null;
 
-        if (volumeInfo.industryIdentifiers) {
-          const isbn13 = volumeInfo.industryIdentifiers.find(
-            (id: any) => id.type === 'ISBN_13',
-          );
-          const isbn10 = volumeInfo.industryIdentifiers.find(
-            (id: any) => id.type === 'ISBN_10',
-          );
+            if (volumeInfo.industryIdentifiers) {
+              const isbn13 = volumeInfo.industryIdentifiers.find(
+                (id: any) => id.type === 'ISBN_13',
+              );
+              const isbn10 = volumeInfo.industryIdentifiers.find(
+                (id: any) => id.type === 'ISBN_10',
+              );
 
-          if (isbn13) isbn = isbn13.identifier;
-          else if (isbn10) isbn = isbn10.identifier;
+              if (isbn13) isbn = isbn13.identifier;
+              else if (isbn10) isbn = isbn10.identifier;
+            }
+
+            if (isbn) validBooks.push({ info: volumeInfo, isbn });
+
+            break;
+          }
+
+          case 'Category': {
+            const authors: Array<string> = item.author_name ?? [];
+            const subjects: Array<string> = item.subject ?? [];
+
+            const main = item.editions.docs[0];
+
+            const isbns: Array<string> = main.isbn ?? [];
+
+            const title: string = item.title || '';
+            const cover: string = item.cover_i || '';
+            const isbn: string =
+              isbns.find((isbn) => isbn.length === 13) ?? isbns[0] ?? '';
+            const publisher: string = item.publisher?.[0];
+
+            if (
+              subjects.length > 0 &&
+              authors.length > 0 &&
+              title !== '' &&
+              cover !== '' &&
+              isbn !== '' &&
+              publisher !== ''
+            ) {
+              validBooks.push({
+                info: { subjects, authors, title, cover, isbn, publisher },
+                isbn,
+              });
+            }
+
+            break;
+          }
         }
-
-        if (isbn) validBooks.push({ info: volumeInfo, isbn });
       }
 
       const formattedFilteredBooks = validBooks.map(
         (item: { info: any; isbn: string }) => {
-          return formatGoogleBook(item.info, item.isbn);
+          switch (type) {
+            case 'Author':
+            case 'Title':
+            case 'All': {
+              return formatGoogleBook(item.info, item.isbn);
+            }
+
+            case 'Category': {
+              return formatOpenLibrarySearchBook(item.info, item.isbn);
+            }
+
+            default:
+              return {
+                id: '',
+                isbn: '',
+                title: '',
+                authors: [],
+                publisher: '',
+                publishedDate: '',
+                description: '',
+                pageCount: 0,
+                mainCategory: '',
+                categories: [],
+                cover: '',
+                language: '',
+              };
+          }
         },
       );
 
@@ -1060,11 +1147,17 @@ app.get(
       }
 
       const hasMore =
-        items.length > 0 && Number(index) + items.length < data.totalItems;
+        type === 'Category'
+          ? data.docs.length > 0 &&
+            Number(index) + data.docs.length < data.numFound
+          : items.length > 0 && Number(index) + items.length < data.totalItems;
 
       return res.status(200).json({
         results: finalArrayResults,
-        nextIndex: Number(index) + items.length,
+        nextIndex:
+          type === 'Category'
+            ? Number(index) + data.docs.length
+            : Number(index) + items.length,
         hasMore,
       });
     } catch (error) {

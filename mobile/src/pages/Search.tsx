@@ -68,7 +68,12 @@ const availableNYTLists: Array<{ name: string; encoded: string }> = [
   },
 ];
 
-const availableSearchFilters: Array<string> = ['All', 'Title', 'Author'];
+const availableSearchFilters: Array<string> = [
+  'All',
+  'Title',
+  'Author',
+  'Category',
+];
 
 const defaultTrendingListIndex = 0;
 const defaultSearchIndex = 0;
@@ -118,16 +123,23 @@ const Search: React.FC = () => {
     <IonPage>
       <IonContent fullscreen>
         <div className={styles.searchTopSection}>
-          <IonSearchbar
-            animated={true}
-            placeholder="Search"
-            showCancelButton="focus"
-            value={searchText}
-            onIonInput={(e) => {
-              setSearchText(e.detail.value!);
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearch();
             }}
-            onIonChange={() => handleSearch()}
-          ></IonSearchbar>
+          >
+            <IonSearchbar
+              animated={true}
+              placeholder="Search"
+              showCancelButton="focus"
+              enterkeyhint="search"
+              value={searchText}
+              onIonInput={(e) => {
+                setSearchText(e.detail.value ?? '');
+              }}
+            ></IonSearchbar>
+          </form>
           <div className={styles.chipsContainer}>
             <>
               <span className={styles.filtersLabel}>Filters:</span>

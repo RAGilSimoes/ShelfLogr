@@ -138,3 +138,41 @@ export const formatOpenLibraryBook = (
     language: openLibraryVolumeInfo.language || '',
   };
 };
+
+export const formatOpenLibrarySearchBook = (
+  openLibrarySearchInfo: any,
+  isbn: string,
+): bookInfo => {
+  const maxSecondaryCategoriesIndex = 6;
+
+  return {
+    isbn: isbn,
+    title: openLibrarySearchInfo.title || '',
+
+    authors:
+      openLibrarySearchInfo.authors?.length > 0
+        ? openLibrarySearchInfo.authors
+        : [''],
+
+    publisher: openLibrarySearchInfo.publisher || '',
+    publishedDate: '',
+    description: '',
+    pageCount: 0,
+
+    mainCategory:
+      openLibrarySearchInfo.subjects?.length > 0
+        ? openLibrarySearchInfo.subjects[0]
+        : '',
+
+    cover:
+      `https://covers.openlibrary.org/b/id/${openLibrarySearchInfo.cover}-M.jpg` ||
+      '',
+
+    categories:
+      openLibrarySearchInfo.subjects?.length > 1
+        ? openLibrarySearchInfo.subjects.slice(1, maxSecondaryCategoriesIndex)
+        : [],
+
+    language: '',
+  };
+};
