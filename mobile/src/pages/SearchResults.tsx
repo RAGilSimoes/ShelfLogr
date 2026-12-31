@@ -29,21 +29,16 @@ import { libraryOutline } from 'ionicons/icons';
 const SearchResults: React.FC = () => {
   const userID = useAuthStore((state) => state.userID);
 
-  const location = useLocation<{
-    type: string;
-    query: string;
-  }>();
-
-  const type = location.state?.type;
-  const query = location.state?.query;
+  let params = new URLSearchParams(useLocation().search);
+  const type = params.get('type');
+  const query = params.get('query');
 
   const history = useHistory();
 
   const searchedBooksQuery = useInfiniteQuery({
     queryKey: ['searchResults', userID, type, query],
-    queryFn: ({ pageParam }) => fetchSearchedBooks(type, query, pageParam),
-    enabled:
-      location.state !== undefined && type !== undefined && query !== undefined,
+    queryFn: ({ pageParam }) => fetchSearchedBooks(type!, query!, pageParam),
+    enabled: Boolean(type && query),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       return lastPage.hasMore ? lastPage.nextIndex : undefined;

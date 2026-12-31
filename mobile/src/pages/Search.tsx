@@ -10,7 +10,6 @@ import {
 import styles from './Search.module.css';
 import { useState } from 'react';
 
-import LoadSpinner from '../components/LoadSpinner';
 import BookSwiper from '../components/BookSwiper';
 
 import { useQuery } from '@tanstack/react-query';
@@ -100,10 +99,11 @@ const Search: React.FC = () => {
 
   const handleSearch = async (filter?: string) => {
     if (searchText.trim().length > 0) {
-      history.push('/app/search/results', {
-        type: filter ? filter : selectedSearchFilter,
-        query: searchText,
-      });
+      history.push(
+        `/app/search/results?type=${encodeURIComponent(
+          filter ? filter : selectedSearchFilter,
+        )}&query=${encodeURIComponent(searchText)}`,
+      );
     }
   };
 
