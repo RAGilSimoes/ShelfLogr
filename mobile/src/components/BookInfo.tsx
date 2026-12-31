@@ -1,4 +1,4 @@
-import { IonChip } from '@ionic/react';
+import { IonChip, IonSkeletonText } from '@ionic/react';
 
 import { bookInfo } from '@shelflogr/shared';
 
@@ -9,7 +9,8 @@ import BookCard from './BookCard';
 const BookInfo: React.FC<{
   bookInfo: bookInfo;
   detailed: boolean | null;
-}> = ({ bookInfo, detailed }) => {
+  loadingExtra?: boolean;
+}> = ({ bookInfo, detailed, loadingExtra }) => {
   const additionalInfo = detailed !== undefined && (
     <div className={styles.detailedInfo}>
       <div
@@ -28,6 +29,8 @@ const BookInfo: React.FC<{
                 __html: bookInfo.description,
               }}
             />
+          ) : loadingExtra ? (
+            <IonSkeletonText animated />
           ) : (
             'No description found.'
           )}
@@ -60,17 +63,33 @@ const BookInfo: React.FC<{
         <div className={styles.footerInfo}>
           <span>
             <strong>Pages:</strong>{' '}
-            {bookInfo.pageCount ? bookInfo.pageCount : 'N/A'}
+            {bookInfo.pageCount ? (
+              bookInfo.pageCount
+            ) : loadingExtra ? (
+              <IonSkeletonText animated />
+            ) : (
+              'N/A'
+            )}
           </span>
           <span>
             <strong>Language:</strong>{' '}
-            {bookInfo.language ? bookInfo.language.toUpperCase() : 'N/A'}
+            {bookInfo.language ? (
+              bookInfo.language.toUpperCase()
+            ) : loadingExtra ? (
+              <IonSkeletonText animated />
+            ) : (
+              'N/A'
+            )}
           </span>
           <span>
             <strong>Date:</strong>{' '}
-            {bookInfo.publishedDate
-              ? bookInfo.publishedDate
-              : 'No published date found'}
+            {bookInfo.publishedDate ? (
+              bookInfo.publishedDate
+            ) : loadingExtra ? (
+              <IonSkeletonText animated />
+            ) : (
+              'No published date found'
+            )}
           </span>
         </div>
       </div>

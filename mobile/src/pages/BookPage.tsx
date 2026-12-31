@@ -13,17 +13,19 @@ import StatusFeedback from '../components/StatusFeedback';
 import BookInfo from '../components/BookInfo';
 import { bookInfo } from '@shelflogr/shared';
 
-import { useLocation } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 
 import { useState } from 'react';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import api from '../services/api.service';
 import useAuthStore from '../store/useAuthStore';
 import { useRef } from 'react';
 
 import getQueryKeys from '../queryOptions/queryKeys';
+
+import fetchBookInfo from '../queryOptions/addQueries';
 
 const BookPage: React.FC = () => {
   const location = useLocation<{
@@ -35,6 +37,8 @@ const BookPage: React.FC = () => {
     };
   }>();
 
+  const { id } = useParams<{ id: string }>();
+
   const userID = useAuthStore().userID;
 
   const queryClient = useQueryClient();
@@ -44,6 +48,14 @@ const BookPage: React.FC = () => {
   const [formattedShelfNames, setFormattedShelfNames] = useState<string[]>([]);
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
+
+  const isbn = bookInformation.current?.book?.isbn ?? id;
+
+  const bookInfoQuery = useQuery({
+    queryKey: ['bookInfo', isbn],
+    queryFn: () => fetchBookInfo(isbn),
+    enabled: Boolean(isbn) && !bookInformation.current?.book?.description,
+  });
 
   const addBookToShelf = useMutation({
     mutationFn: (content: {
@@ -77,11 +89,32 @@ const BookPage: React.FC = () => {
     setIsEditing((prev) => !prev);
   };
 
-  if (bookInformation.current || addBookToShelf.isSuccess) {
-    const bookInfo =
-      bookInformation.current?.book || addBookToShelf.variables?.book;
+  if (
+    bookInfoQuery.isSuccess ||
+    bookInformation.current ||
+    addBookToShelf.isSuccess
+  ) {
+    const initialBookInfo = bookInformation.current?.book;
 
-    const bookShelves = bookInformation.current?.bookShelves;
+    const fetchedBookInfo = bookInfoQuery.data?.result?.book;
+
+    const bookInfo =
+      initialBookInfo && fetchedBookInfo
+        ? {
+            ...fetchedBookInfo,
+            cover: initialBookInfo.cover || fetchedBookInfo.cover,
+            title: initialBookInfo.title || fetchedBookInfo.title,
+            authors:
+              initialBookInfo.authors?.length > 0
+                ? initialBookInfo.authors
+                : fetchedBookInfo.authors,
+            publisher: initialBookInfo.publisher || fetchedBookInfo.publisher,
+          }
+        : fetchedBookInfo || initialBookInfo || addBookToShelf.variables?.book;
+
+    const bookShelves =
+      bookInfoQuery.data?.result?.bookShelves ||
+      bookInformation.current?.bookShelves;
 
     const handleBookAdd = (
       requiredShelf: { name: string; id: string },
@@ -131,7 +164,11 @@ const BookPage: React.FC = () => {
             />
           ) : (
             <>
-              <BookInfo bookInfo={bookInfo} detailed={true} />
+              <BookInfo
+                bookInfo={bookInfo}
+                detailed={true}
+                loadingExtra={bookInfoQuery.isLoading}
+              />
               {!isEditing &&
               (bookInformation.current?.shelf || addBookToShelf.isSuccess) ? (
                 <StatusFeedback
